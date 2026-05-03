@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Отчёт по пациенту - Healthcare MVP</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 50px; }
+        .container { max-width: 800px; margin: auto; }
+        input, button { padding: 8px; margin: 5px; }
+        pre { background: #f4f4f4; padding: 10px; border-radius: 5px; overflow-x: auto; }
+    </style>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>📊 Отчёт по пациенту</h2>
+        <input type="number" id="patientId" placeholder="Введите ID пациента">
+        <button onclick="loadReport()">Показать отчёт</button>
+        <div id="report"></div>
+        <p><a href="/dashboard">← Назад</a></p>
+    </div>
+    <script>
+        const token = localStorage.getItem('access_token');
+        if (!token) window.location.href = '/login';
+
+        async function loadReport() {
+            const pid = document.getElementById('patientId').value;
+            if (!pid) {
+                alert('Введите ID пациента');
+                return;
+            }
+            const response = await fetch(`/api/medical/reports/patient/${pid}`, {
+                headers: {'Authorization': `Bearer ${token}`}
+            });
+            if (response.ok) {
+                const data = await response.json();
+                document.getElementById('report').innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } else {
+                const err = await response.json();
+                document.getElementById('report').innerHTML = `<p style="color:red">Ошибка: ${err.detail || 'Не найдено'}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>

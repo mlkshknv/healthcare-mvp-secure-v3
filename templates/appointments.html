@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Приёмы - Healthcare MVP</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 50px; }
+        .container { max-width: 800px; margin: auto; }
+        ul { list-style-type: none; padding: 0; }
+        li { background: #f4f4f4; margin: 10px 0; padding: 10px; border-radius: 5px; }
+        form { margin-top: 20px; padding: 20px; border: 1px solid #ccc; border-radius: 10px; }
+        input, button { margin: 5px 0; padding: 8px; width: 100%; }
+        button { background-color: #007bff; color: white; border: none; cursor: pointer; }
+    </style>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>📅 Приёмы</h2>
+        <div id="appointmentsList"></div>
+        <div id="createForm" style="display: none;">
+            <h3>➕ Создать новый приём</h3>
+            <form id="appointmentForm">
+                <input type="number" name="patient_id" placeholder="ID пациента" required>
+                <input type="number" name="doctor_id" placeholder="ID врача" required>
+                <input type="date" name="appointment_date" required>
+                <input type="time" name="appointment_time" required>
+                <input type="text" name="reason" placeholder="Причина" required>
+                <button type="submit">Создать</button>
+            </form>
+        </div>
+        <p><a href="/dashboard">← Назад</a></p>
+    </div>
+    <script>
+        const token = localStorage.getItem('access_token');
+        if (!token) window.location.href = '/login';
+
+        // Проверка роли для отображения формы создания
+        function parseJwt(token) {
+            try {
+                const base64Url = token.split('.')[1];
+                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+                return JSON.parse(jsonPayload);
+            } catch(e) { return null; }
+        }
+        const payload = parseJwt(token);
+        if (payload && (payload.role === 'doctor' || payload.role === 'admin')) {
+            document.getElementById('createForm').style.display = 'block';
+        }
+
+        // Загрузка списка приёмов
+        async function loadAppointments() {
+            const response = await fetch('/api/medical/appointments', {
+                headers: {'Authorization': `Bearer ${token}`}
+            });
+            const data = await response.json();
+            const container = document.getElementById('appointmentsList');
+            if (data.length === 0) {
+                container.innerHTML = '<p>Нет приёмов.</p>';
+                return;
+            }
+            container.innerHTML = '<ul>' + data.map(apt => `
+                <li>
+                    <strong>Приём #${apt.id}</strong><br>
+                    Пациент ID: ${apt.patient_id}, Врач ID: ${apt.doctor_id}<br>
+                    Дата: ${apt.appointment_date} ${apt.appointment_time}<br>
+                    Причина: ${apt.reason}<br>
+                    Статус: ${apt.status}
+                </li>
+            `).join('') + '</ul>';
+        }
+
+        // Создание приёма
+        document.getElementById('appointmentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+            const response = await fetch('/api/medical/appointments', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+            if (response.ok) {
+                alert('✅ Приём создан');
+                loadAppointments();
+                e.target.reset();
+            } else {
+                const err = await response.json();
+                alert('❌ Ошибка: ' + (err.detail || 'Неизвестная ошибка'));
+            }
+        });
+
+        loadAppointments();
+    </script>
+</body>
+</html>

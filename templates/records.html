@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Медицинские назначения - Healthcare MVP</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 50px; }
+        .container { max-width: 800px; margin: auto; }
+        ul { list-style-type: none; padding: 0; }
+        li { background: #f4f4f4; margin: 10px 0; padding: 10px; border-radius: 5px; }
+        form { margin-top: 20px; padding: 20px; border: 1px solid #ccc; border-radius: 10px; }
+        input, textarea, button { margin: 5px 0; padding: 8px; width: 100%; }
+        button { background-color: #28a745; color: white; border: none; cursor: pointer; }
+    </style>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>📋 Медицинские назначения</h2>
+        <div id="recordsList"></div>
+        <div id="createForm" style="display: none;">
+            <h3>➕ Создать назначение</h3>
+            <form id="recordForm">
+                <input type="number" name="patient_id" placeholder="ID пациента" required>
+                <input type="number" name="doctor_id" placeholder="ID врача" required>
+                <input type="text" name="diagnosis" placeholder="Диагноз" required>
+                <textarea name="treatment" placeholder="Лечение" required></textarea>
+                <textarea name="prescription" placeholder="Рецепт (необязательно)"></textarea>
+                <button type="submit">Создать</button>
+            </form>
+        </div>
+        <p><a href="/dashboard">← Назад</a></p>
+    </div>
+    <script>
+        const token = localStorage.getItem('access_token');
+        if (!token) window.location.href = '/login';
+
+        function parseJwt(token) {
+            try {
+                const base64Url = token.split('.')[1];
+                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+                return JSON.parse(jsonPayload);
+            } catch(e) { return null; }
+        }
+        const payload = parseJwt(token);
+        if (payload && (payload.role === 'doctor' || payload.role === 'admin')) {
+            document.getElementById('createForm').style.display = 'block';
+        }
+
+        async function loadRecords() {
+            const response = await fetch('/api/medical/records', {
+                headers: {'Authorization': `Bearer ${token}`}
+            });
+            const data = await response.json();
+            const container = document.getElementById('recordsList');
+            if (data.length === 0) {
+                container.innerHTML = '<p>Нет назначений.</p>';
+                return;
+            }
+            container.innerHTML = '<ul>' + data.map(rec => `
+                <li>
+                    <strong>Назначение #${rec.id}</strong><br>
+                    Пациент ID: ${rec.patient_id}, Врач ID: ${rec.doctor_id}<br>
+                    Диагноз: ${rec.diagnosis}<br>
+                    Лечение: ${rec.treatment}<br>
+                    Рецепт: ${rec.prescription || '—'}<br>
+                    Создано: ${new Date(rec.created_at).toLocaleString()}
+                </li>
+            `).join('') + '</ul>';
+        }
+
+        document.getElementById('recordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+            const response = await fetch('/api/medical/records', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+            if (response.ok) {
+                alert('✅ Назначение создано');
+                loadRecords();
+                e.target.reset();
+            } else {
+                const err = await response.json();
+                alert('❌ Ошибка: ' + (err.detail || 'Неизвестная ошибка'));
+            }
+        });
+
+        loadRecords();
+    </script>
+</body>
+</html>
